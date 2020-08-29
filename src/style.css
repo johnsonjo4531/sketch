@@ -1,0 +1,113 @@
+body,
+html, :root {
+	--background-color: white;
+	--inverse-background-color: black;
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	margin: 0;
+	padding: 0;
+	height: 100vh;
+	max-height: 100vh;
+	width: 100vw;
+	max-width: 100vw;
+	overflow: hidden;
+	background-color: var(--background-color);
+}
+
+#tools-tray {
+	bottom: 0;
+	height: 5vh;
+	min-height: 50px;
+	display: flex;
+	flex-direction: row;
+	justify-content: center;
+	align-items: center;
+}
+
+#tools {
+	position: fixed;
+	padding: 1em;
+	bottom: 1em;
+}
+
+#pallete {
+	--color-dimensions: 5vmin;
+	--columns: 4;
+	display: grid;
+	grid-template-columns: repeat(var(--columns), var(--color-dimensions));
+	gap: 0.25em;
+	row-gap: 0.25em;
+}
+
+.colorchoice {
+	width: var(--color-dimensions);
+	height: var(--color-dimensions);
+	box-sizing: border-box;
+	border-radius: 50%;
+	padding: calc(var(--color-dimensions) / 20);
+	margin: 0;
+	position: relative;
+}
+
+.colorchoice[data-selected="true"] {
+	position: relative;
+}
+
+.colorchoice[data-selected="true"]:after {
+	--border-width: 0.33vmin;
+	border-radius: 50%;
+	border: var(--border-width) solid var(--background-color);
+	position: absolute;
+	top: var(--border-width);
+	bottom: var(--border-width);
+	left: var(--border-width);
+	right: var(--border-width);
+	content: '';
+	width: calc(100% - var(--border-width) * 2);
+	height: calc(100% - var(--border-width) * 2);
+	box-sizing: border-box;
+}
+
+#primary {
+	background-color: var(--inverse-background-color);
+}
+
+#darkblue {
+	background-color: steelblue;
+}
+
+#lightblue {
+	background-color: cadetblue;
+}
+
+#green {
+	background-color: limegreen;
+}
+
+#red {
+	background-color: firebrick;
+}
+
+#redorange {
+	background-color: tomato;
+}
+
+#yellow {
+	background-color: lemonchiffon;
+}
+
+#colorchooser {
+	color: linear-gradient(red, green, blue) !important;
+	background-color: linear-gradient(red, green, blue) !important;
+	border-color: linear-gradient(red, green, blue) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+	html,body, :root {
+		--background-color: #222;
+		--inverse-background-color: white;
+	}
+}
