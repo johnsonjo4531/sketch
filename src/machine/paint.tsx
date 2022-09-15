@@ -1,7 +1,7 @@
 import { createMachine, AnyEventObject, assign } from "xstate";
-import { CatmullRomSpline } from "../vector_drawing.ts";
-import { Vec2 } from "../Vectors.ts";
-import { tail } from "../vector_drawing.ts";
+import { CatmullRomSpline } from "../vector_drawing";
+import { Vec2 } from "../Vectors";
+import { tail } from "../vector_drawing";
 import { Vector } from "../Vectors";
 
 export type MyContext = {

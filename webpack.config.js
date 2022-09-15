@@ -2,7 +2,7 @@ const path = require('path');
 const webpack = require('webpack');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 
-module.exports = {
+exports.default = {
 	mode: 'development',
 	entry: './src/index.tsx',
 	devtool: 'source-map',
@@ -10,10 +10,13 @@ module.exports = {
     filename: 'main.js',
     path: path.resolve(__dirname, 'dist'),
 	},
+	resolve: {
+    extensions: ['.tsx', ".ts", '.js'],
+  },
 	module: {
 		rules: [
 			{
-				test: /\.(ts|tsx)$/,
+				test: /\.tsx?$/,
 				use: {
 					loader: 'ts-loader'
 				}
@@ -28,8 +31,6 @@ module.exports = {
 		new HtmlWebpackPlugin({
 			template: path.resolve(__dirname, 'src/index.html'),	
 		}),
-		new webpack.SourceMapDevToolPlugin({
-			lineToLine: true
-		}),
+		new webpack.SourceMapDevToolPlugin(),
 	],
 };

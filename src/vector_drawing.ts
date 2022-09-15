@@ -1,9 +1,15 @@
-import { Vec2, Vector, AnyVector, SettingsVector } from "./Vectors.ts";
-import { VectorMathParser } from "./VectorMathParser.ts";
+import { Vec2, Vector, AnyVector, SettingsVector } from "./Vectors";
+import { VectorMathParser } from "./VectorMathParser";
 
 /** https://en.wikipedia.org/wiki/Linear_interpolation#Programming_language_support */
-function lerp(lowerbound: number, upperbound: number, unitIntervalLocation: number) {
-  return (1 - unitIntervalLocation) * lowerbound + unitIntervalLocation * upperbound;
+function lerp(
+	lowerbound: number,
+	upperbound: number,
+	unitIntervalLocation: number
+) {
+	return (
+		(1 - unitIntervalLocation) * lowerbound + unitIntervalLocation * upperbound
+	);
 }
 
 /**Table2.1  Some classes The author invented for drawing with his draw
@@ -75,7 +81,7 @@ export function CatRomSpline(
 	return (t: number) =>
 		VectorMathParser(
 			`
-			a * t * t * t + 
+			a * t * t * t +
 			b * t * t +
 			c * t +
 			d
@@ -137,10 +143,9 @@ export function CatRomSpline(
 // 	return vects;
 // }
 
-
 function log(val: any) {
 	console.log(val);
-	return val
+	return val;
 }
 /**
  * Theory from the following: https://stackoverflow.com/a/36036177/2066736
@@ -150,19 +155,20 @@ function log(val: any) {
  */
 function getFlatness(pathPoint1: Vec2, pathPoint2: Vec2, pathPoint3: Vec2) {
 	// return log(
-	return 1 - pathPoint1.subtract(pathPoint2).angleBetween(pathPoint3.subtract(pathPoint2)) / Math.PI
+	return (
+		1 -
+		pathPoint1
+			.subtract(pathPoint2)
+			.angleBetween(pathPoint3.subtract(pathPoint2)) /
+			Math.PI
+	);
 	// );
 }
 
-/** Theory from the following: https://stackoverflow.com/a/36036177/2066736 
- * 
+/** Theory from the following: https://stackoverflow.com/a/36036177/2066736
+ *
  * checks if a curve is too flat to continue subdividing the curve */
-function hasFlatness(
-	vec1: Vec2,
-	vec2: Vec2,
-	vec3: Vec2,
-	flatness = 1 / 4
-) {
+function hasFlatness(vec1: Vec2, vec2: Vec2, vec3: Vec2, flatness = 1 / 4) {
 	const flat = getFlatness(vec1, vec2, vec3);
 	return (
 		vec1.dist(vec2) <= 1 ||
@@ -215,9 +221,7 @@ export const tail = <T>(arr: T[]): T | undefined => arr[arr.length - 1];
 export const fromTail = <T>(arr: T[], distFromTail = 0): T | undefined =>
 	(arr || [])[arr.length - 1 - distFromTail];
 
-function* quadsInSequence<T>(
-	arr: T[]
-): Generator<[T, T, T, T], void, void> {
+function* quadsInSequence<T>(arr: T[]): Generator<[T, T, T, T], void, void> {
 	for (let i = 0; i < arr.length - 3; ++i) {
 		yield [arr[i], arr[i + 1], arr[i + 2], arr[i + 3]];
 	}
@@ -226,12 +230,12 @@ function* quadsInSequence<T>(
 function* splineSequence(
 	arr: [number, number][],
 	alpha: number,
-	tension: number,
+	tension: number
 ): Generator<[ReturnType<typeof CatRomSpline>, Vec2], void, void> {
 	// yield [(t: number) => Vec2.from(arr[1] as Vector), undefined]
 	for (const [first, second, third, last] of quadsInSequence(arr)) {
-		const [f, s, t, l] = Vec2.fromMany(first, second, third, last)
-		if(f.eq(s) || s.eq(t) || t.eq(l)) {
+		const [f, s, t, l] = Vec2.fromMany(first, second, third, last);
+		if (f.eq(s) || s.eq(t) || t.eq(l)) {
 			continue;
 		}
 		yield [CatRomSpline(first, second, third, last, alpha, tension), f];
@@ -239,25 +243,33 @@ function* splineSequence(
 	// yield [(t: number) => Vec2.from(tail(arr)), undefined];
 }
 
-function* pairsInSequence<T>(
-	arr: T[]
-): Generator<[T, T], void, void> {
+function* pairsInSequence<T>(arr: T[]): Generator<[T, T], void, void> {
 	for (let i = 0; i < arr.length - 1; i++) {
 		yield [arr[i], arr[i + 1]];
 	}
 }
 
-function* triplesInSequence<T>(
-	arr: T[]
-): Generator<[T, T, T], void, void> {
+function* triplesInSequence<T>(arr: T[]): Generator<[T, T, T], void, void> {
 	for (let i = 0; i < arr.length - 2; i++) {
 		yield [arr[i], arr[i + 1], arr[i + 2]];
 	}
 }
 
-function recursivelyFlattenTail(knots: AnyVector[], flatness: number, distance): AnyVector[] {
-	let knotVecs: [Vec2, Vec2, Vec2] = knots.slice(-3).map(Vec2.from) as [Vec2, Vec2, Vec2];
-	let knotVecs2: [Vec2, Vec2, Vec2] = knots.slice(-4, -1).map(Vec2.from) as [Vec2, Vec2, Vec2];
+function recursivelyFlattenTail(
+	knots: AnyVector[],
+	flatness: number,
+	distance
+): AnyVector[] {
+	let knotVecs: [Vec2, Vec2, Vec2] = knots.slice(-3).map(Vec2.from) as [
+		Vec2,
+		Vec2,
+		Vec2
+	];
+	let knotVecs2: [Vec2, Vec2, Vec2] = knots.slice(-4, -1).map(Vec2.from) as [
+		Vec2,
+		Vec2,
+		Vec2
+	];
 	if (
 		// (knotVecs.length >= 3 &&
 		// (hasCloseness(
@@ -266,16 +278,11 @@ function recursivelyFlattenTail(knots: AnyVector[], flatness: number, distance):
 		// ))  && (hasCloseness(
 		// 	knotVecs[1], knotVecs[2],
 		// 	distance
-		// ))) || 
-		(knotVecs.length >= 3 && knotVecs2.length >= 3 &&
-		hasFlatness(
-			knotVecs[0], knotVecs[1], knotVecs[2],
-			flatness
-		) && 
-		hasFlatness(
-			knotVecs2[0], knotVecs2[1], knotVecs2[2],
-			flatness
-		))
+		// ))) ||
+		knotVecs.length >= 3 &&
+		knotVecs2.length >= 3 &&
+		hasFlatness(knotVecs[0], knotVecs[1], knotVecs[2], flatness) &&
+		hasFlatness(knotVecs2[0], knotVecs2[1], knotVecs2[2], flatness)
 	) {
 		// remove the previous last point and add the new one to create a flat line between the last three points.
 		return knots.slice(0, -2).concat(knots.slice(-1) as Vector[]) as Vector[];
@@ -287,7 +294,7 @@ function recursivelyFlattenTail(knots: AnyVector[], flatness: number, distance):
 // function recursivelySeparatePoints(knots: Vector[], distance: number): Vector[] {
 // 	let knotVecs: [Vec2, Vec2] = knots.slice(-3, -1).map(Vec2.from) as [Vec2, Vec2];
 // 	if (
-		
+
 // 	) {
 // 		console.log("HERE");
 // 		// remove the previous last point and add the new one to create a flat line between the last three points.
@@ -303,18 +310,23 @@ function recursivelyFlattenTail(knots: AnyVector[], flatness: number, distance):
 // 	}
 // }
 
-function* getVecsToLineTo(computeSpline: ReturnType<typeof CatRomSpline>, flatness: number): Generator<Vector, void, void> {
+function* getVecsToLineTo(
+	computeSpline: ReturnType<typeof CatRomSpline>,
+	flatness: number
+): Generator<Vector, void, void> {
 	yield computeSpline(0).toTuple();
-	if (hasFlatness(computeSpline(0), computeSpline(0.5), computeSpline(1), flatness)) {
+	if (
+		hasFlatness(
+			computeSpline(0),
+			computeSpline(0.5),
+			computeSpline(1),
+			flatness
+		)
+	) {
 		yield computeSpline(1).toTuple();
 		return;
 	}
-	yield* recurseSplineSpace(
-		computeSpline,
-		0,
-		1,
-		flatness
-	);
+	yield* recurseSplineSpace(computeSpline, 0, 1, flatness);
 }
 
 // /** http://scaledinnovation.com/analytics/splines/aboutSplines.html */
@@ -325,26 +337,31 @@ function* getVecsToLineTo(computeSpline: ReturnType<typeof CatRomSpline>, flatne
 // 	};
 // }
 
-export function Path2DDrawable (vectors: Vector[], path: Path2D): Drawable {
+export function Path2DDrawable(vectors: Vector[], path: Path2D): Drawable {
 	return {
 		vectors,
 		draw(context, settings) {
-			context.stroke(path)
+			context.stroke(path);
 		},
-		setup() { }
+		setup() {},
 	};
 }
-type IMemoedPath = {path: Path2D, drawSettings: Partial<DrawableSettings<CanvasRenderingContext2D>>};
+type IMemoedPath = {
+	path: Path2D;
+	drawSettings: Partial<DrawableSettings<CanvasRenderingContext2D>>;
+};
 export function CatmullRomSpline(
 	knots: AnyVector[] = [],
 	closestProximity: number = 5,
 	flatness: number = 1 / 4,
 	alpha: number = 0.5,
 	tension: number = 0,
-	drawSettings: Partial<DrawableSettings<CanvasRenderingContext2D>> | null = null,
+	drawSettings: Partial<
+		DrawableSettings<CanvasRenderingContext2D>
+	> | null = null,
 	lastUsedKnot: Vec2 | null = null,
 	memoedPaths: IMemoedPath[] = [],
-	concats = [],
+	concats = []
 ): Drawable & {
 	knots: AnyVector[];
 	concat: (vector: AnyVector) => ReturnType<typeof CatmullRomSpline>;
@@ -353,19 +370,23 @@ export function CatmullRomSpline(
 	let ended = false;
 	return {
 		vectors: knots as Vector[],
-		end () {
+		end() {
 			ended = true;
 		},
 		draw(context, settings) {
-			if(drawSettings) {
+			if (drawSettings) {
 				Object.assign(
 					context,
 					Object.fromEntries(
-						Object.entries(drawSettings).map((([key, val]) => ([key, typeof val === 'function' ? (val as any)() : val]))) as any)
+						Object.entries(drawSettings).map(([key, val]) => [
+							key,
+							typeof val === "function" ? (val as any)() : val,
+						]) as any
+					)
 				);
 			}
-			if(ended) {
-				memoedPaths.forEach(memoedPath => {
+			if (ended) {
+				memoedPaths.forEach((memoedPath) => {
 					Object.assign(context, memoedPath.drawSettings);
 					context.stroke(memoedPath.path);
 				});
@@ -373,23 +394,34 @@ export function CatmullRomSpline(
 			}
 			const { finalVector } = settings;
 			const _knots = knots.slice();
-			const index = knots.slice().reverse().findIndex((x: SettingsVector) => x[2]?.pressure);
+			const index = knots
+				.slice()
+				.reverse()
+				.findIndex((x: SettingsVector) => x[2]?.pressure);
 			let lineWidth = settings.lineWidth;
-			if(index > -1) {
-				lineWidth = lerp(settings.lineWidth * 0.1, settings.lineWidth, knots[knots.length - 1 - index][2]?.pressure);
+			if (index > -1) {
+				lineWidth = lerp(
+					settings.lineWidth * 0.1,
+					settings.lineWidth,
+					knots[knots.length - 1 - index][2]?.pressure
+				);
 			}
 			let newPath = new Path2D();
-			if(knots.length === 0) {
+			if (knots.length === 0) {
 				return;
 			}
-			if(_knots.length === 1) {
+			if (_knots.length === 1) {
 				// newPath.moveTo(...finalVector(_knots[0], settings));
 				// newPath.lineTo(...finalVector(_knots[0], settings));
 			}
 			if (_knots.length >= 3) {
-				const finalKnots = _knots.map((x) => finalVector(x.slice(0,2) as Vector, settings));
-				let prevIndex = finalKnots.findIndex(x => Vec2.from(x).toString() === lastUsedKnot?.toString());
-				let prev = finalKnots[prevIndex + 1]
+				const finalKnots = _knots.map((x) =>
+					finalVector(x.slice(0, 2) as Vector, settings)
+				);
+				let prevIndex = finalKnots.findIndex(
+					(x) => Vec2.from(x).toString() === lastUsedKnot?.toString()
+				);
+				let prev = finalKnots[prevIndex + 1];
 				newPath.moveTo(...prev);
 				console.log(prev);
 				for (const [computeSpline, firstKnot] of splineSequence(
@@ -398,7 +430,7 @@ export function CatmullRomSpline(
 					tension
 				)) {
 					for (const vec of getVecsToLineTo(computeSpline, flatness)) {
-						newPath.lineTo(...vec as [number, number]);
+						newPath.lineTo(...(vec as [number, number]));
 					}
 					lastUsedKnot = firstKnot;
 				}
@@ -409,19 +441,23 @@ export function CatmullRomSpline(
 			// 	newPath.lineTo(...finalVector(tail(_knots), settings));
 			// }
 			// newPath.lineTo(...finalVector(tail(_knots), settings));
-			memoedPaths.push({path: newPath, drawSettings: {lineWidth}})
-			memoedPaths.forEach(memoedPath => {
+			memoedPaths.push({ path: newPath, drawSettings: { lineWidth } });
+			memoedPaths.forEach((memoedPath) => {
 				Object.assign(context, memoedPath.drawSettings);
 				context.stroke(memoedPath.path);
 			});
 		},
 		setup(ctx, settings) {
-			concats.forEach(triggerConcat => triggerConcat(ctx, settings));
+			concats.forEach((triggerConcat) => triggerConcat(ctx, settings));
 			concats = [];
 		},
 		knots,
 		concat(vector) {
-			const _knots = recursivelyFlattenTail(knots.concat([vector]), flatness, closestProximity);
+			const _knots = recursivelyFlattenTail(
+				knots.concat([vector]),
+				flatness,
+				closestProximity
+			);
 			return CatmullRomSpline(
 				_knots,
 				closestProximity,
@@ -429,11 +465,11 @@ export function CatmullRomSpline(
 				alpha,
 				tension,
 				drawSettings,
-				lastUsedKnot, 
+				lastUsedKnot,
 				memoedPaths,
 				concats
-			)
-		}
+			);
+		},
 	};
 }
 
@@ -571,7 +607,7 @@ export function Triangle(
 ): Drawable {
 	return Object.freeze({
 		draw(ctx, settings) {
-			const {finalVector} = settings;
+			const { finalVector } = settings;
 			ctx.beginPath();
 			(ctx.moveTo as any)(...finalVector(point1, settings));
 			(ctx.lineTo as any)(...finalVector(point2, settings));
@@ -612,7 +648,11 @@ export function Settings(
 		setup(_, settings, sketcher) {
 			sketcher.configure(
 				Object.fromEntries(
-					Object.entries(settingsOverride).map((([key, val]) => ([key, typeof val === 'function' ? val(_ as any, settings) : val]))) as any)
+					Object.entries(settingsOverride).map(([key, val]) => [
+						key,
+						typeof val === "function" ? val(_ as any, settings) : val,
+					]) as any
+				)
 			);
 		},
 		vectors: [],
@@ -673,17 +713,22 @@ export function Grid(): Drawable {
 
 export function Origin(
 	computeOrigin: (settings: Settings) => [number, number],
-	fromOrigin = (origin: Vector, vector: Vector, settings: Settings): [number, number] => [
+	fromOrigin = (
+		origin: Vector,
+		vector: Vector,
+		settings: Settings
+	): [number, number] => [
 		origin[0] + vector[0],
 		settings.invertY ? origin[1] - vector[1] : origin[1] + vector[1],
 	]
 ) {
-	return (vector: Vector, settings: Settings) => fromOrigin(computeOrigin(settings), vector, settings);
+	return (vector: Vector, settings: Settings) =>
+		fromOrigin(computeOrigin(settings), vector, settings);
 }
 export interface Drawable {
-	draw(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, settings: Settings): void;
+	draw(ctx: CanvasRenderingContext2D, settings: Settings): void;
 	setup(
-		ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+		ctx: CanvasRenderingContext2D,
 		settings: Settings,
 		sketcher: ReturnType<typeof sketch>
 	): void;
@@ -698,9 +743,9 @@ export function Polygon(...vectors: Vector[]): Drawable {
 		draw(ctx: CanvasRenderingContext2D, settings) {
 			const { finalVector } = settings;
 			ctx.beginPath();
-			ctx.moveTo(...finalVector(vectors[0], settings) as [number, number]);
+			ctx.moveTo(...(finalVector(vectors[0], settings) as [number, number]));
 			for (const vector of vectors.slice(1)) {
-				ctx.lineTo(...finalVector(vector, settings) as [number, number]);
+				ctx.lineTo(...(finalVector(vector, settings) as [number, number]));
 			}
 			ctx.closePath();
 			ctx.fill();
@@ -720,15 +765,8 @@ export function Points(...vectors: Vector[]): Drawable {
 			const { finalVector } = settings;
 			for (const vector of vectors) {
 				ctx.beginPath();
-				const v = finalVector(vector, settings)
-				ctx.arc(
-					v[0],
-					v[1],
-					ctx.lineWidth,
-					0,
-					2 * Math.PI,
-					true
-				);
+				const v = finalVector(vector, settings);
+				ctx.arc(v[0], v[1], ctx.lineWidth, 0, 2 * Math.PI, true);
 				// ctx.closePath();
 				ctx.fill();
 			}
@@ -780,18 +818,26 @@ export function sketch(...drawables: Drawable[]) {
 			Math.floor(height / 2),
 		]),
 		getContext() {
-			const canvas: HTMLCanvasElement = (document.getElementById("canvas") as HTMLCanvasElement | undefined) || (() => { 
-				throw new Error("Canvas with id of canvas does not exist in HTML!"); 
-			})();
+			const canvas: HTMLCanvasElement =
+				(document.getElementById("canvas") as HTMLCanvasElement | undefined) ||
+				(() => {
+					throw new Error("Canvas with id of canvas does not exist in HTML!");
+				})();
 			canvas.width = window.innerWidth;
 			canvas.height = window.innerHeight;
-			return canvas.getContext('2d', {
-				desynchronized: true
-			}) || (() => { 
-				throw new Error("Failed creating canvas context"); 
-			})();
+			return (
+				canvas.getContext("2d", {
+					desynchronized: true,
+				}) ||
+				(() => {
+					throw new Error("Failed creating canvas context");
+				})()
+			);
 		},
-		transform([x, y], { dimensions: [width, height], scale: [scaleX, scaleY] }) {
+		transform(
+			[x, y],
+			{ dimensions: [width, height], scale: [scaleX, scaleY] }
+		) {
 			return [x * scaleX, y];
 		},
 		finalVector(vector: Vector, settings: Settings): [number, number] {
@@ -808,48 +854,53 @@ export function sketch(...drawables: Drawable[]) {
 			...overriddenSettings,
 		});
 	}
-	
-	let lastCanvas: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null = null;
+
+	let lastCanvas: CanvasRenderingContext2D | null = null;
 	let drawnItems = new Set<Drawable>();
 	const sketcher = Object.freeze({
 		configure: changeSettings,
 		settings,
 		prep(): void {
 			try {
-				lastCanvas = sketcher.draw(new OffscreenCanvas(settings.dimensions[0], settings.dimensions[1]).getContext("2d", {
-					desynchronized: true
-				})) as OffscreenCanvasRenderingContext2D;
+				lastCanvas = sketcher.draw(
+					new ((global as any).OffscreenCanvas)(settings.dimensions[0], settings.dimensions[1]).getContext(
+						"2d",
+						{
+							desynchronized: true,
+						}
+					)
+				);
 			} catch (err) {
-				const canvas = document.createElement('canvas');
+				const canvas = document.createElement("canvas");
 				canvas.width = settings.dimensions[0];
 				canvas.height = settings.dimensions[1];
-				lastCanvas = sketcher.draw(canvas.getContext("2d", {
-					descynchronized: true,
-				}) as CanvasRenderingContext2D) ;
+				lastCanvas = sketcher.draw(
+					canvas.getContext("2d", {
+						descynchronized: true,
+					}) as CanvasRenderingContext2D
+				);
 			}
 			// draw on the offScreenCanvas (which doesn't do anything to the main canvas).
 		},
-		resize () {
-
-		},
-		clear () {
+		resize() {},
+		clear() {
 			lastCanvas = null;
 			drawnItems.clear();
 		},
-		draw(ctx?: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D) {
-			const _ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D = ctx || settings.getContext();
+		draw(ctx?: CanvasRenderingContext2D) {
+			const _ctx: CanvasRenderingContext2D = ctx || settings.getContext();
 			// _ctx.fillStyle = "#000";
 			_ctx.lineWidth = settings.lineWidth;
 			for (const drawable of drawables) {
 				drawable.setup(_ctx, settings, sketcher);
 			}
 
-			if(lastCanvas && lastCanvas.canvas) {
-				_ctx.drawImage(lastCanvas.canvas,0,0);
+			if (lastCanvas && lastCanvas.canvas) {
+				_ctx.drawImage(lastCanvas.canvas, 0, 0);
 			}
 
 			for (const drawable of drawables) {
-				if(drawnItems.has(drawable)) {
+				if (drawnItems.has(drawable)) {
 					continue;
 				} else {
 					drawnItems.add(drawable);
@@ -860,9 +911,9 @@ export function sketch(...drawables: Drawable[]) {
 			return _ctx;
 		},
 		drawables,
-		copyWith (...newDrawables: Drawable[]) {
+		copyWith(...newDrawables: Drawable[]) {
 			return sketch(...drawables, ...newDrawables);
-		}
+		},
 	});
 
 	return sketcher;

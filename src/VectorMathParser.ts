@@ -1,6 +1,6 @@
 // Most all credit goes to this excellent stackoverflow answer: https://stackoverflow.com/a/23326544/2066736
 import Lexer from "lex";
-import { Vector, Vec2 } from "./Vectors.ts";
+import { Vector, Vec2 } from "./Vectors";
 
 function Parser(
 	_table: Record<
@@ -98,15 +98,15 @@ var term = {
 
 const exponent = {
 	precedence: 3,
-	associativity: "left" as "left"
-}
+	associativity: "left" as "left",
+};
 
 var parser = Parser({
 	"+": term,
 	"-": term,
 	"*": factor,
 	"/": factor,
-	"^": exponent
+	"^": exponent,
 });
 
 function parse(input) {
@@ -129,23 +129,23 @@ var operator = {
 				`VectorMathParser Error: Cannot add A and B. A and B must be of same type. Values of A and B follow A=${A}, B=${B}`
 			);
 		}
-		if(!result) throw new Error("Undefined VectorMathParser");
+		if (!result) throw new Error("Undefined VectorMathParser");
 
 		return result;
 	},
 	"-": function (A: Vec2 | number, B: Vec2 | number): Vec2 | number {
 		let result;
 		if (A instanceof Vec2 && B instanceof Vec2) {
-			result =  A["-"](B);
+			result = A["-"](B);
 		} else if (typeof A === "number" && typeof B === "number") {
-			result =  A + B;
+			result = A + B;
 		} else {
 			throw new Error(
 				`VectorMathParser Error: Cannot subtract A and B. A and B must be of same type. Values of A and B follow A=${A}, B=${B}`
 			);
 		}
 
-		if(!result) throw new Error("Undefined VectorMathParser");
+		if (!result) throw new Error("Undefined VectorMathParser");
 
 		return result;
 	},
@@ -155,13 +155,13 @@ var operator = {
 		const A = a instanceof Vec2 ? a : _b;
 		const b = a instanceof Vec2 ? _b : a;
 		if (A instanceof Vec2 && (typeof b === "number" || b instanceof Vec2)) {
-			result =  A.x(b);
+			result = A.x(b);
 		} else if (typeof A === "number" && typeof b === "number") {
 			const a = A;
-			result =  a * b;
+			result = a * b;
 		}
 
-		if(!result) throw new Error("Undefined VectorMathParser" + a +_b);
+		if (!result) throw new Error("Undefined VectorMathParser" + a + _b);
 
 		return result;
 	},
@@ -169,7 +169,7 @@ var operator = {
 		let result;
 		if (A instanceof Vec2 && typeof B === "number") {
 			const b = B;
-			return A instanceof Vec2 ? A.x(1/b) : A / b;
+			return A instanceof Vec2 ? A.x(1 / b) : A / b;
 		} else if (typeof A === "number" && B instanceof Vec2) {
 			const a = A;
 			return B.reciprocate().x(a);
@@ -177,18 +177,18 @@ var operator = {
 			const [a, b] = [A, B];
 			return a / b;
 		} else {
-			throw new Error("Cannot divide two vectors!")
+			throw new Error("Cannot divide two vectors!");
 			// return A["/"](B);
 		}
 
-		if(!result) throw new Error("Undefined VectorMathParser");
+		if (!result) throw new Error("Undefined VectorMathParser");
 
 		return result;
 	},
-	"^": function (A:Vec2, b:number): Vec2 {
-		const result = A['^'](b)
+	"^": function (A: Vec2, b: number): Vec2 {
+		const result = A["^"](b);
 
-		if(!result) throw new Error("Undefined VectorMathParser");
+		if (!result) throw new Error("Undefined VectorMathParser");
 
 		return result;
 	},
@@ -225,6 +225,20 @@ export function VectorMathParser(
 	return value;
 }
 
-
-String(VectorMathParser(`((1.0 - tension) *
-(p2 - p1 + t12 * ((p3 - p2) / t23 - (p3 - p1) / (t12 + t23))))`, {"p0":Vec2.from([698,130]),"p1":Vec2.from([694,129]),"p2":Vec2.from([691,128]),"p3":Vec2.from([688,127]),"t01": 2,"t12": 3,"t23": 3,"alpha":1,"tension":0}))//?
+String(
+	VectorMathParser(
+		`((1.0 - tension) *
+(p2 - p1 + t12 * ((p3 - p2) / t23 - (p3 - p1) / (t12 + t23))))`,
+		{
+			p0: Vec2.from([698, 130]),
+			p1: Vec2.from([694, 129]),
+			p2: Vec2.from([691, 128]),
+			p3: Vec2.from([688, 127]),
+			t01: 2,
+			t12: 3,
+			t23: 3,
+			alpha: 1,
+			tension: 0,
+		}
+	)
+); //?

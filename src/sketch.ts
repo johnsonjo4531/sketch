@@ -1,12 +1,12 @@
-import { DrawSettings, sketch, Settings } from "./vector_drawing.ts";
-import { Vec2 } from "./Vectors.ts";
+import { DrawSettings, sketch, Settings } from "./vector_drawing";
+import { Vec2 } from "./Vectors";
 
 const sketcher = sketch(
 	{
 		draw(ctx, settings) {
 			ctx.clearRect(0, 0, settings.dimensions[0], settings.dimensions[1]);
 		},
-		setup(ctx, settings) { },
+		setup(ctx, settings) {},
 		vectors: [],
 	},
 	DrawSettings({
@@ -16,7 +16,7 @@ const sketcher = sketch(
 		lineCap: "round",
 		lineWidth: 15,
 		// lineWidth: (ctx, settings) => Math.min(...Vec2.from(settings.dimensions)["*"](Vec2.from(settings.scale)).vec) * 0.01
-	}),
+	})
 );
 
 function getAnimationFrame() {
@@ -29,27 +29,33 @@ let lastSketch = sketcher;
 
 // const pathCache = new WeakMap<Drawable, Path2D>();
 export const drawCanvas = async (state) => {
-	if(state.matches('window.repaint')) {
+	if (state.matches("window.repaint")) {
 		await getAnimationFrame();
-		lastSketch.copyWith(
-			Settings({
-				fromOrigin: () => (vector) => vector,
-				dimensions: [window.innerWidth, window.innerHeight],
-				scale: (_, settings) => {
-					const vec = Vec2.from(settings.dimensions as [number, number]);
-					return [1, 1]
-				},
-			})
-		).draw();
-	}
-	if (state.matches('window.repaint') || state.changed && state.matches("pathtool.draw.drawing") || state.matches("drawing")) {
-		const drawables = state.context.splines
-			.map((splinePath) => ([
+		lastSketch
+			.copyWith(
 				Settings({
 					fromOrigin: () => (vector) => vector,
 					dimensions: [window.innerWidth, window.innerHeight],
 					scale: (_, settings) => {
-						return [1, 1]
+						const vec = Vec2.from(settings.dimensions as [number, number]);
+						return [1, 1];
+					},
+				})
+			)
+			.draw();
+	}
+	if (
+		state.matches("window.repaint") ||
+		(state.changed && state.matches("pathtool.draw.drawing")) ||
+		state.matches("drawing")
+	) {
+		const drawables = state.context.splines
+			.map((splinePath) => [
+				Settings({
+					fromOrigin: () => (vector) => vector,
+					dimensions: [window.innerWidth, window.innerHeight],
+					scale: (_, settings) => {
+						return [1, 1];
 					},
 				}),
 				DrawSettings({
@@ -64,7 +70,7 @@ export const drawCanvas = async (state) => {
 				// 	lineWidth: 5
 				// }),
 				// Points(...splinePath.vectors)
-			]))
+			])
 			.flat();
 		try {
 			const newSketch = sketcher.copyWith(
@@ -72,10 +78,10 @@ export const drawCanvas = async (state) => {
 					draw(ctx, settings) {
 						ctx.clearRect(0, 0, settings.dimensions[0], settings.dimensions[1]);
 					},
-					setup(ctx, settings) { },
+					setup(ctx, settings) {},
 					vectors: [],
 				},
-				...drawables,
+				...drawables
 			);
 			newSketch.prep();
 			lastSketch = newSketch;
@@ -84,7 +90,7 @@ export const drawCanvas = async (state) => {
 		} catch (err) {
 			console.log(err);
 		}
-		
+
 		first = false;
 	}
 };

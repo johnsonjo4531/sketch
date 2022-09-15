@@ -31,6 +31,8 @@ html, :root {
 	position: fixed;
 	padding: 1em;
 	bottom: 1em;
+	left: 0;
+	right: 0;
 }
 
 #pallete {
@@ -75,6 +77,10 @@ html, :root {
 	background-color: var(--inverse-background-color);
 }
 
+#white {
+	background-color: white;
+}
+
 #darkblue {
 	background-color: steelblue;
 }
@@ -91,8 +97,30 @@ html, :root {
 	background-color: firebrick;
 }
 
-#redorange {
+#tomato {
 	background-color: tomato;
+}
+
+#custom {
+	background: linear-gradient(45deg, #dc3b3e, #3b99dc 50%, #3bdc90 75%, rgb(255 141 0) 100%);
+}
+
+#custom:after {
+	background: linear-gradient(45deg, #dc3b3e, #3b99dc 50%, #3bdc90 75%, rgb(255 141 0) 100%) !important;
+}
+
+button {
+	padding: 0.7em;
+	border-radius: 13px;
+	background-color: white;
+	border: 0 none;
+	color: pink;
+	font-size: 1.2em;
+}
+
+button.erasing {
+	background-color: pink;
+	color: white;
 }
 
 #yellow {
