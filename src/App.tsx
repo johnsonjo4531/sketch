@@ -298,8 +298,6 @@ const App = () => {
 							}}
 							onClick={(e) => {
 								e.currentTarget.children[0].click();
-								e.preventDefault();
-								e.stopPropagation();
 								return false;
 							}}
 						>
