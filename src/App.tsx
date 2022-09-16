@@ -1,25 +1,23 @@
-import React from "react";
+import React, { useLayoutEffect } from "react";
 // import { interpret, AnyEventObject } from 'xstate';
 // import { useMachine } from '@xstate/react';
 // import { MyContext, paintMachine, ColorChoices, MyEvent } from './machine/paint.tsx';
 // import { drawCanvas } from './sketch.ts';
 import { Canvas } from "./Canvas";
 import getStroke, { StrokeOptions } from "perfect-freehand";
-import { getSvgPathFromStroke } from "./utils";
+import { expInterpolate, getSvgPathFromStroke } from "./utils";
 const { useState, useEffect } = React;
 import intersection from "path-intersection";
-import svgpath from "svgpath";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-	faE,
 	faEraser,
+	faRotateLeft,
+	faRotateRight,
 	faUpDownLeftRight,
 } from "@fortawesome/free-solid-svg-icons"; // <-- import styles to be used
-import { VectorMathParser } from "./VectorMathParser";
 import { ObjectVector, Vec2 } from "./Vectors";
 import { useWindowDimensions } from "./hooks";
-import { recursivelyFlattenTail } from "./vector_drawing";
-import SVGO from "svgo/dist/svgo.browser.js";
+import { ReversableStack } from "./reversableAction";
 // const sendColorChoice = (send: (event: any, payload?: any) => any) => (event: any) => send({type: "colorchoice", color: event?.target.id as ColorChoices});
 
 const sendevent = (send: (event: any, payload?: any) => any) => (e) => send(e);
@@ -39,6 +37,8 @@ enum Mode {
 const Icons = {
 	eraser: faEraser,
 	move: faUpDownLeftRight,
+	undo: faRotateLeft,
+	redo: faRotateRight,
 };
 
 type ColorChoice =
@@ -53,26 +53,32 @@ type ColorChoice =
 	| "eraser";
 const getColorUnlessPrimary = (colorChoice: ColorChoice): string => {
 	if (colorChoice === "primary") return "primary";
-	const el = document.getElementById(colorChoice) as NonNullable<Element>;
-	return (el as HTMLInputElement).value || getComputedStyle(el).backgroundColor;
+	const el = document.getElementById(colorChoice);
+	return el
+		? (el as HTMLInputElement)?.value || getComputedStyle(el)?.backgroundColor
+		: "white";
 };
 
 const getColor = (colorChoice: string): string => {
 	if (colorChoice === "primary") {
-		const el = document.getElementById(colorChoice) as NonNullable<Element>;
-		return (
-			(el as HTMLInputElement).value || getComputedStyle(el).backgroundColor
-		);
+		const el = document.getElementById(colorChoice);
+		return el
+			? (el as HTMLInputElement)?.value || getComputedStyle(el)?.backgroundColor
+			: "white";
 	}
 	return colorChoice;
 };
 
+const MAX_DIMENSION = 10000;
 function scale(x: number, dimLength: number) {
-	return (x / dimLength) * 100;
+	return (x / dimLength) * MAX_DIMENSION;
 }
 
-function unscale(x: number, dimLength: number) {
-	return (x / 100) * dimLength;
+function dimensionalScale(q: number) {
+	return q * MAX_DIMENSION;
+}
+function dimensionalUnscale(q: number) {
+	return q / MAX_DIMENSION;
 }
 const cache = new WeakMap<any, any>();
 type Point = ObjectVector<{ pressure?: number }>;
@@ -90,9 +96,11 @@ const App = () => {
 	// const canvas = React.useRef();
 	const { height, width } = useWindowDimensions();
 	const scaleDimless = React.useCallback(
-		(x: number) => scale(x, width),
-		[width]
+		(x: number) => dimensionalScale(x),
+		[]
 	);
+	const [undoStack, setUndoStack] = useState(new ReversableStack());
+	const [redoStack, setRedoStack] = useState(new ReversableStack());
 	const scaleWidth = React.useCallback((x: number) => scale(x, width), [width]);
 	const scaleHeight = React.useCallback(
 		(y: number) => scale(y, height),
@@ -101,49 +109,57 @@ const App = () => {
 	const [translate, setTranslate] = useState(new Vec2(0, 0));
 	const transformX = (x: number) => scaleWidth(x) - translate.x;
 	const transformY = (y: number) => scaleHeight(y) - translate.y;
-	const untransformX = (x: number) => x + translate.x;
-	const untransformY = (y: number) => y + translate.y;
 	const [colorChoice, setColorChoice] = useState<ColorChoice>("primary");
 	const [erasePoints, setErasePoints] = useState<
 		{ x: number; y: number; pressure: number }[]
 	>([]);
 	const [mode, setMode] = useState<Mode>(Mode.draw);
-	const [size, setSize] = useState(scaleDimless(12));
+	const [sizeRatio, setSizeRatio] = useState<number>(1);
+	const xmax = MAX_DIMENSION / 2;
+	const xmin = xmax * 0.005;
+	const maxSizeRatio = 100;
+	const size = expInterpolate(xmin, xmax, sizeRatio / maxSizeRatio);
 	const pointToVec2 = ({ x, y, pressure }: Point): Vec2<{ pressure }> =>
 		new Vec2(x, y, { pressure });
-	const vec2ToPoint = (vec2: Vec2<{ pressure: number }>): Point => ({
-		x: vec2.x,
-		y: vec2.y,
-		pressure: vec2.data?.pressure ?? 0,
-	});
-
 	const [pathState, setPathState] = useState<PathState[]>([]);
 
 	const options: StrokeOptions = {
 		size,
-		thinning: 0.5,
-		smoothing: 0.5,
-		streamline: 0.5,
+		thinning: 0.99,
+		smoothing: 0.8,
+		streamline: 0.8,
 		simulatePressure: false,
 		easing: (t) => t,
 		start: {
-			taper: scaleDimless(0),
-			easing: (t) => t,
+			taper: 0,
 			cap: true,
 		},
 		end: {
-			taper: scaleDimless(25),
-			easing: (t) => t,
+			taper: 0,
 			cap: true,
 		},
 	};
 
-	function handlePointerDown(e) {
-		e.target.setPointerCapture(e.pointerId);
+	function handleScroll(e: React.WheelEvent<SVGSVGElement>) {
+		setTranslate(
+			translate.add(
+				new Vec2(scaleWidth(-e.deltaX * 1.1), scaleHeight(-e.deltaY * 1.1))
+			)
+		);
+	}
+
+	function handlePointerDown(
+		e: React.PointerEvent<SVGSVGElement>,
+		m: Mode = mode
+	) {
+		if (e.ctrlKey) {
+			m = Mode.move;
+		}
+		e.currentTarget.setPointerCapture(e.pointerId);
 		const x = transformX(e.pageX);
 		const y = transformY(e.pageY);
 		const pressure = e.pressure;
-		if (mode === Mode.erase) {
+		if (m === Mode.erase) {
 			setErasePoints([
 				{
 					x,
@@ -152,27 +168,30 @@ const App = () => {
 				},
 			]);
 			return;
-		} else if (mode === Mode.draw) {
+		} else if (m === Mode.draw) {
 			setPathState([
 				...pathState,
 				{
 					points: [
-						pointToVec2({
+						{
 							x,
 							y,
 							pressure,
-						}),
+						},
 					],
 					color: getColorUnlessPrimary(colorChoice),
 					size,
 				},
 			]);
-		} else if (mode === Mode.move) {
+		} else if (m === Mode.move) {
 		}
 	}
-
-	function handlePointerMove(e: React.PointerEvent) {
-		if (e.buttons !== 1) return;
+	let last = Date.now();
+	function handlePointerMove(e: React.PointerEvent, m: Mode = mode) {
+		if (e.buttons != 1) return;
+		if (e.ctrlKey) {
+			m = Mode.move;
+		}
 		const x = transformX(e.pageX);
 		const y = transformY(e.pageY);
 		const pressure = e.pressure;
@@ -186,7 +205,7 @@ const App = () => {
 				},
 			]);
 			return;
-		} else if (mode === Mode.draw) {
+		} else if (m === Mode.draw) {
 			const lastPathState = pathState[pathState.length - 1];
 			setPathState([
 				...pathState.slice(0, -1),
@@ -194,25 +213,42 @@ const App = () => {
 					...lastPathState,
 					points: [
 						...lastPathState.points,
-						pointToVec2({
+						{
 							x,
 							y,
 							pressure,
-						}),
+						},
 					],
 				},
 			]);
-		} else if (mode === Mode.move) {
+		} else if (m === Mode.move) {
 			setTranslate(
 				translate.add(
-					new Vec2(scaleWidth(e.movementX), scaleHeight(e.movementY))
+					new Vec2(
+						scaleWidth(e.movementX * 1.1),
+						scaleHeight(e.movementY * 1.1)
+					)
 				)
 			);
 		}
 	}
 
 	function handlePointerUp(e: React.PointerEvent<SVGSVGElement>) {
-		if (mode === Mode.erase) {
+		if (mode === Mode.draw) {
+			const pState = pathState.slice();
+			setUndoStack(
+				undoStack.push({
+					name: Mode.draw,
+					do() {
+						setPathState(pState);
+					},
+					doReverse() {
+						setPathState([...pState.slice(0, -1)]);
+					},
+					timeStamp: ReversableStack.currentTimeStamp(),
+				})
+			);
+		} else if (mode === Mode.erase) {
 			setErasePoints([]);
 			return;
 		}
@@ -244,8 +280,29 @@ const App = () => {
 
 		if (paths.length !== pState.length) {
 			setPathState(pState);
+			setUndoStack(
+				undoStack.push({
+					name: "erase",
+					do() {
+						setPathState(pState);
+					},
+					doReverse() {
+						setPathState(pathState);
+					},
+					timeStamp: ReversableStack.currentTimeStamp(),
+				})
+			);
 		}
 	}, [mode, pathState, setPathState, erasePoints, options]);
+	const [showSizing, setShowSizing] = useState<boolean>(false);
+
+	useLayoutEffect(() => {
+		const timeout = setTimeout(() => {
+			setShowSizing(false);
+		}, 1500);
+
+		return () => clearTimeout(timeout);
+	}, [showSizing]);
 
 	return (
 		<>
@@ -253,11 +310,12 @@ const App = () => {
 				onPointerUp={handlePointerUp}
 				onPointerDown={handlePointerDown}
 				onPointerMove={handlePointerMove}
+				onWheel={handleScroll}
 				// height={height}
 				// width={width}
 				preserveAspectRatio="none"
-				style={{ height: "100vh", width: "100vw" }}
-				viewBox={`0 0 100 100`}
+				style={{ height: "100vh", width: "100vw", touchAction: "none" }}
+				viewBox={`0 0 ${MAX_DIMENSION} ${MAX_DIMENSION}`}
 			>
 				<g
 					transform={`
@@ -268,9 +326,33 @@ const App = () => {
 							<path key={i} fill={getColor(color)} d={path} />
 						))}
 				</g>
+				{showSizing && (
+					<circle
+						style={{
+							touchAction: "none",
+							transition: "fill 0.1s",
+						}}
+						cx={MAX_DIMENSION - 10 - size / 2}
+						cy={MAX_DIMENSION - 10 - size / 2}
+						fill={getColor(getColorUnlessPrimary(colorChoice))}
+						r={size / 2}
+					/>
+				)}
 			</svg>
 			<div id="tools">
 				<div id="tools-tray">
+					<input
+						placeholder="stroke size"
+						type="range"
+						min={0.01}
+						max={maxSizeRatio}
+						step={0.01}
+						value={sizeRatio}
+						onChange={(e) => {
+							setSizeRatio(parseFloat(e.currentTarget.value));
+							setShowSizing(true);
+						}}
+					/>
 					<div id="pallete">
 						<div
 							className="colorchoice"
@@ -413,7 +495,7 @@ const App = () => {
 							: "btn btn-erase"
 					}
 					onClick={(e) => {
-						setMode(Mode.erase);
+						setMode(Mode.draw);
 						setColorChoice("eraser");
 						e.preventDefault();
 						e.stopPropagation();
@@ -424,7 +506,7 @@ const App = () => {
 				</button>
 				<button
 					title="Move"
-					className={"btn"}
+					className={"btn" + (Mode.move === mode ? ` active` : "")}
 					onClick={(e) => {
 						setMode(Mode.move);
 					}}
@@ -432,9 +514,47 @@ const App = () => {
 					<FontAwesomeIcon icon={Icons.move} />
 				</button>
 				<button
+					title="Undo"
 					className={"btn"}
 					onClick={(e) => {
+						const action = undoStack.peek();
+						action?.doReverse();
+						setUndoStack(undoStack.pop());
+						if (action) setRedoStack(redoStack.push(action));
+					}}
+				>
+					<FontAwesomeIcon icon={Icons.undo} />
+				</button>
+				<button
+					title="Redo"
+					className={"btn"}
+					onClick={(e) => {
+						const action = redoStack.peek();
+						action?.do();
+						setRedoStack(redoStack.pop());
+						if (action) setUndoStack(undoStack.push(action));
+					}}
+				>
+					<FontAwesomeIcon icon={Icons.redo} />
+				</button>
+				<button
+					className={"btn"}
+					onClick={(e) => {
+						const pState = pathState.slice();
+						setUndoStack(
+							undoStack.push({
+								name: "clear",
+								do() {
+									setPathState([]);
+								},
+								doReverse() {
+									setPathState(pState);
+								},
+								timeStamp: ReversableStack.currentTimeStamp(),
+							})
+						);
 						setPathState([]);
+
 						e.preventDefault();
 						e.stopPropagation();
 						return false;
@@ -442,17 +562,6 @@ const App = () => {
 				>
 					Clear
 				</button>
-				<input
-					placeholder="stroke size"
-					type="range"
-					min={scaleDimless(1)}
-					max={scaleDimless(100)}
-					step={scaleDimless(1)}
-					value={size}
-					onChange={(e) => {
-						setSize(parseFloat(e.currentTarget.value));
-					}}
-				/>
 			</div>
 		</>
 	);

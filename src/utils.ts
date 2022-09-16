@@ -24,3 +24,11 @@ export function getSvgPathFromStroke(points) {
 
 	return result;
 }
+
+export function lerp(a: number, b: number, t: number) {
+	return a + t * (b - a);
+}
+
+export function expInterpolate(x1: number, x2: number, f: number) {
+	return x2 ** f * x1 ** (1 - f);
+}

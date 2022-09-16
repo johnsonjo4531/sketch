@@ -18,14 +18,56 @@ html,
 	background-color: var(--background-color);
 }
 
+input[type="range"] {
+	--slide-track-color: #053a5f;
+	--slide-thumb-color: #5cd5eb;
+	-webkit-appearance: none;
+	appearance: none;
+	background: transparent;
+	cursor: pointer;
+	width: 15rem;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+	background: var(--slide-track-color);
+	height: 0.5rem;
+}
+
+input[type="range"]::-moz-range-track {
+	background: var(--slide-track-color);
+	height: 0.5rem;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	appearance: none;
+	margin-top: -0.25rem;
+	border-radius: 0.5rem;
+	background: var(--slide-thumb-color);
+	height: 1rem;
+	width: 1rem;
+}
+
+input[type="range"]::-moz-range-thumb {
+	border: none;
+	border-radius: 0.5rem;
+	background: var(--slide-thumb-color);
+	height: 1rem;
+	width: 1rem;
+}
+
 #tools-tray {
 	bottom: 0;
 	height: 5vh;
 	min-height: 50px;
 	display: flex;
-	flex-direction: row;
+	flex-direction: column;
 	justify-content: center;
 	align-items: center;
+}
+
+#tools-tray > * {
+	margin-bottom: 1em;
 }
 
 #tools {
@@ -123,7 +165,8 @@ html,
 }
 
 button {
-	--button-background: white;
+	user-select: none;
+	--button-background: var(--background-color);
 	--button-color: steelblue;
 	padding: 0.7em;
 	border-radius: 13px;
