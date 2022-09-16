@@ -9,7 +9,14 @@ import { getSvgPathFromStroke } from "./utils";
 const { useState, useEffect } = React;
 import intersection from "path-intersection";
 import svgpath from "svgpath";
-
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+	faE,
+	faEraser,
+	faUpDownLeftRight,
+} from "@fortawesome/free-solid-svg-icons"; // <-- import styles to be used
+import { VectorMathParser } from "./VectorMathParser";
+import { Vec2 } from "./Vectors";
 // const sendColorChoice = (send: (event: any, payload?: any) => any) => (event: any) => send({type: "colorchoice", color: event?.target.id as ColorChoices});
 
 const sendevent = (send: (event: any, payload?: any) => any) => (e) => send(e);
@@ -23,7 +30,13 @@ const sendTouchEvent = (send: (event: any, payload?: any) => any) => (e) => {
 enum Mode {
 	erase = "erase",
 	draw = "draw",
+	move = "move",
 }
+
+const Icons = {
+	eraser: faEraser,
+	move: faUpDownLeftRight,
+};
 
 type ColorChoice =
 	| "primary"
@@ -33,12 +46,25 @@ type ColorChoice =
 	| "red"
 	| "tomato"
 	| "yellow"
-	| "custom";
-const getColor = (colorChoice: ColorChoice) => {
-	const el = document.getElementById(colorChoice);
+	| "custom"
+	| "eraser";
+const getColorUnlessPrimary = (colorChoice: ColorChoice): string => {
+	if (colorChoice === "primary") return "primary";
+	const el = document.getElementById(colorChoice) as NonNullable<Element>;
 	return (el as HTMLInputElement).value || getComputedStyle(el).backgroundColor;
 };
+
+const getColor = (colorChoice: string): string => {
+	if (colorChoice === "primary") {
+		const el = document.getElementById(colorChoice) as NonNullable<Element>;
+		return (
+			(el as HTMLInputElement).value || getComputedStyle(el).backgroundColor
+		);
+	}
+	return colorChoice;
+};
 const cache = new WeakMap<any, any>();
+type PathState = { color: ColorChoice; translate: Vec2; size: number };
 const App = () => {
 	// const canvas = React.useRef();
 	const [colorChoice, setColorChoice] = useState("primary");
@@ -49,10 +75,12 @@ const App = () => {
 	const [mode, setMode] = useState<Mode>(Mode.draw);
 	const [sizes, setSizes] = useState([]);
 	const [size, setSize] = useState(12);
+	const [translate, setTranslate] = useState(new Vec2(0, 0));
 
 	const [points, setPoints] = useState<
 		{ x: number; y: number; pressure: number }[][]
 	>([]);
+	const [pathState, setPathState] = useState<PathState[]>([]);
 
 	const options: StrokeOptions = {
 		size,
@@ -74,34 +102,52 @@ const App = () => {
 	};
 
 	function handlePointerDown(e) {
+		e.target.setPointerCapture(e.pointerId);
 		if (mode === Mode.erase) {
-			e.target.setPointerCapture(e.pointerId);
 			setErasePoints([{ x: e.pageX, y: e.pageY, pressure: e.pressure }]);
 			return;
+		} else if (mode === Mode.draw) {
+			setPoints([
+				...points,
+				[
+					{
+						x: e.pageX,
+						y: e.pageY,
+						pressure: e.pressure,
+					},
+				],
+			]);
+			setPathState([
+				...pathState,
+				{
+					color: getColorUnlessPrimary(colorChoice),
+					size,
+					translate: [0, 0],
+				},
+			]);
+		} else if (mode === Mode.move) {
 		}
-		e.target.setPointerCapture(e.pointerId);
-		setPoints([...points, [{ x: e.pageX, y: e.pageY, pressure: e.pressure }]]);
-		setColorChoices([...colorChoices, colorChoice]);
-		setSizes([...sizes, size]);
 	}
 
 	function handlePointerMove(e) {
+		if (e.buttons !== 1) return;
 		if (mode === Mode.erase) {
-			if (e.buttons !== 1) return;
 			setErasePoints([
 				...erasePoints,
 				{ x: e.pageX, y: e.pageY, pressure: e.pressure },
 			]);
 			return;
+		} else if (mode === Mode.draw) {
+			setPoints([
+				...points.slice(0, -1),
+				[
+					...points.slice(-1)[0],
+					{ x: e.pageX, y: e.pageY, pressure: e.pressure },
+				],
+			]);
+		} else if (mode === Mode.move) {
+			setTranslate(new Vec2(e.pageX, e.pageY).add(translate));
 		}
-		if (e.buttons !== 1) return;
-		setPoints([
-			...points.slice(0, -1),
-			[
-				...points.slice(-1)[0],
-				{ x: e.pageX, y: e.pageY, pressure: e.pressure },
-			],
-		]);
 	}
 
 	function handlePointerUp(e) {
@@ -111,12 +157,15 @@ const App = () => {
 		}
 	}
 
-	const pathData = [];
+	const paths: (PathState & { path: string })[] = [];
 	for (let i = 0; i < points.length; ++i) {
 		const point = points[i];
-		const size = sizes[i];
+		const size = pathState[i].size;
 		const stroke = getStroke(point, { ...options, size });
-		pathData.push(getSvgPathFromStroke(stroke));
+		paths.push({
+			...pathState[i],
+			path: getSvgPathFromStroke(stroke),
+		});
 	}
 
 	useEffect(() => {
@@ -125,20 +174,20 @@ const App = () => {
 		}
 		const stroke = getStroke(erasePoints, options);
 		const epath = getSvgPathFromStroke(stroke);
-		const p = points.filter((_point, i) => {
-			const path = pathData[i];
+		const p = points.filter((_points, i) => {
+			const { path } = paths[i];
 			return intersection(path, epath).length === 0;
 		});
-		const c = colorChoices.filter((_color, i) => {
-			const path = pathData[i];
+		const pState = pathState.filter((_paths, i) => {
+			const { path } = paths[i];
 			return intersection(path, epath).length === 0;
 		});
 
 		if (points.length !== p.length) {
 			setPoints(p);
-			setColorChoices(c);
+			setPathState(pState);
 		}
-	}, [pathData, mode, points, setPoints, erasePoints]);
+	}, [mode, points, setPoints, pathState, setPathState, erasePoints, options]);
 
 	return (
 		<>
@@ -148,9 +197,9 @@ const App = () => {
 				onPointerMove={handlePointerMove}
 				style={{ height: "100vh", width: "100vw" }}
 			>
-				{pathData &&
-					pathData.map((pathData, i) => (
-						<path key={i} fill={getColor(colorChoices[i])} d={pathData} />
+				{paths &&
+					paths.map(({ path, color }, i) => (
+						<path key={i} fill={getColor(color)} d={path} />
 					))}
 			</svg>
 			<div id="tools">
@@ -162,6 +211,9 @@ const App = () => {
 							onPointerDown={(e) => {
 								setMode(Mode.draw);
 								setColorChoice(e.currentTarget.id);
+								e.preventDefault();
+								e.stopPropagation();
+								return false;
 							}}
 							id="primary"
 						></div>
@@ -171,6 +223,9 @@ const App = () => {
 							onPointerDown={(e) => {
 								setMode(Mode.draw);
 								setColorChoice(e.currentTarget.id);
+								e.preventDefault();
+								e.stopPropagation();
+								return false;
 							}}
 							id="darkblue"
 						></div>
@@ -180,6 +235,9 @@ const App = () => {
 							onPointerDown={(e) => {
 								setMode(Mode.draw);
 								setColorChoice(e.currentTarget.id);
+								e.preventDefault();
+								e.stopPropagation();
+								return false;
 							}}
 							id="lightblue"
 						></div>
@@ -189,6 +247,9 @@ const App = () => {
 							onPointerDown={(e) => {
 								setMode(Mode.draw);
 								setColorChoice(e.currentTarget.id);
+								e.preventDefault();
+								e.stopPropagation();
+								return false;
 							}}
 							id="green"
 						></div>
@@ -198,6 +259,9 @@ const App = () => {
 							onPointerDown={(e) => {
 								setMode(Mode.draw);
 								setColorChoice(e.currentTarget.id);
+								e.preventDefault();
+								e.stopPropagation();
+								return false;
 							}}
 							id="red"
 						></div>
@@ -207,6 +271,9 @@ const App = () => {
 							onPointerDown={(e) => {
 								setMode(Mode.draw);
 								setColorChoice(e.currentTarget.id);
+								e.preventDefault();
+								e.stopPropagation();
+								return false;
 							}}
 							id="tomato"
 						></div>
@@ -216,6 +283,9 @@ const App = () => {
 							onPointerDown={(e) => {
 								setMode(Mode.draw);
 								setColorChoice(e.currentTarget.id);
+								e.preventDefault();
+								e.stopPropagation();
+								return false;
 							}}
 							id="yellow"
 						></div>
@@ -223,25 +293,40 @@ const App = () => {
 							className="colorchoice"
 							data-selected={mode === Mode.draw && colorChoice === "custom"}
 							id="custom"
+							style={{
+								"touch-actions": "none",
+							}}
+							onClick={(e) => {
+								e.currentTarget.children[0].click();
+								e.preventDefault();
+								e.stopPropagation();
+								return false;
+							}}
 						>
 							<input
+								placeholder="color picker"
 								type="color"
 								className="colorchoice"
 								data-selected={mode === Mode.draw && colorChoice === "custom"}
 								style={{ opacity: 0 }}
 								onChange={(e) => {
+									(
+										document.getElementById(
+											"custom"
+										) as NonNullable<HTMLElement>
+									).style.background = e.currentTarget.value;
 									setMode(Mode.draw);
 									setColorChoice("custom");
-									document.getElementById("custom").style.background =
-										e.currentTarget.value;
 								}}
 							/>
 						</div>
+						<div className="colorchoice" id="eraser" />
 					</div>
 				</div>
 
 				<button
-					className={Mode.erase === mode && "erasing"}
+					title="erase object"
+					className={Mode.erase === mode ? "erasing" : ""}
 					onClick={(e) => {
 						setMode(mode === Mode.draw ? Mode.erase : Mode.draw);
 						e.preventDefault();
@@ -249,10 +334,34 @@ const App = () => {
 						return false;
 					}}
 				>
-					Erase
+					<FontAwesomeIcon icon={Icons.eraser} /> Object
 				</button>
 				<button
-					className={Mode.erase === mode && "erasing"}
+					title="Erase"
+					className={
+						Mode.draw === mode && colorChoice === "eraser" ? "erasing" : ""
+					}
+					onClick={(e) => {
+						setMode(Mode.draw);
+						setColorChoice("eraser");
+						e.preventDefault();
+						e.stopPropagation();
+						return false;
+					}}
+				>
+					<FontAwesomeIcon icon={Icons.eraser} />
+				</button>
+				<button
+					title="Move"
+					className={"clear"}
+					onClick={(e) => {
+						setMode(Mode.move);
+					}}
+				>
+					<FontAwesomeIcon icon={Icons.move} />
+				</button>
+				<button
+					className={"clear"}
 					onClick={(e) => {
 						setPoints([]);
 						setColorChoices([]);
@@ -265,9 +374,10 @@ const App = () => {
 					Clear
 				</button>
 				<input
+					placeholder="stroke size"
 					type="range"
 					min={1}
-					max={32}
+					max={100}
 					step={1}
 					value={size}
 					onChange={(e) => {

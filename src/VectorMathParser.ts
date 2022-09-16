@@ -11,8 +11,8 @@ function Parser(
 	return function (input) {
 		var length = input.length,
 			table = _table,
-			output = [],
-			stack = [],
+			output: any[] = [],
+			stack: any[] = [],
 			index = 0;
 
 		while (index < length) {
@@ -57,7 +57,7 @@ function Parser(
 		}
 
 		while (stack.length) {
-			var token = stack.shift();
+			var token: any = stack.shift();
 			if (token !== "(") output.push(token);
 			else {
 				throw new Error("Mismatched parentheses.");
@@ -111,7 +111,7 @@ var parser = Parser({
 
 function parse(input) {
 	lexer.setInput(input);
-	var tokens = [],
+	var tokens: any[] = [],
 		token;
 	while ((token = lexer.lex())) tokens.push(token);
 	return parser(tokens);
@@ -205,7 +205,7 @@ export function VectorMathParser(
 		parsedExpressionMemo.set(expression, parse(expression));
 	}
 	const stack: (Vec2 | number)[] = [];
-	parsedExpressionMemo.get(expression).forEach(function (c) {
+	parsedExpressionMemo.get(expression)?.forEach(function (c) {
 		switch (c) {
 			case "+":
 			case "-":

@@ -260,16 +260,12 @@ function recursivelyFlattenTail(
 	flatness: number,
 	distance
 ): AnyVector[] {
-	let knotVecs: [Vec2, Vec2, Vec2] = knots.slice(-3).map(Vec2.from) as [
-		Vec2,
-		Vec2,
-		Vec2
-	];
-	let knotVecs2: [Vec2, Vec2, Vec2] = knots.slice(-4, -1).map(Vec2.from) as [
-		Vec2,
-		Vec2,
-		Vec2
-	];
+	let knotVecs: [Vec2, Vec2, Vec2] = knots
+		.slice(-3)
+		.map((x) => Vec2.from([x[0], x[1]])) as [Vec2, Vec2, Vec2];
+	let knotVecs2: [Vec2, Vec2, Vec2] = knots
+		.slice(-4, -1)
+		.map((x) => Vec2.from([x[0], x[1]])) as [Vec2, Vec2, Vec2];
 	if (
 		// (knotVecs.length >= 3 &&
 		// (hasCloseness(
@@ -397,13 +393,13 @@ export function CatmullRomSpline(
 			const index = knots
 				.slice()
 				.reverse()
-				.findIndex((x: SettingsVector) => x[2]?.pressure);
+				.findIndex((x: any) => (x[2]?.pressure ? true : false));
 			let lineWidth = settings.lineWidth;
 			if (index > -1) {
 				lineWidth = lerp(
 					settings.lineWidth * 0.1,
 					settings.lineWidth,
-					knots[knots.length - 1 - index][2]?.pressure
+					knots[knots.length - 1 - index][2]?.pressure ?? 0
 				);
 			}
 			let newPath = new Path2D();
@@ -448,7 +444,9 @@ export function CatmullRomSpline(
 			});
 		},
 		setup(ctx, settings) {
-			concats.forEach((triggerConcat) => triggerConcat(ctx, settings));
+			concats.forEach((triggerConcat: (f: any, s: any) => void) =>
+				triggerConcat(ctx, settings)
+			);
 			concats = [];
 		},
 		knots,
@@ -863,12 +861,12 @@ export function sketch(...drawables: Drawable[]) {
 		prep(): void {
 			try {
 				lastCanvas = sketcher.draw(
-					new ((global as any).OffscreenCanvas)(settings.dimensions[0], settings.dimensions[1]).getContext(
-						"2d",
-						{
-							desynchronized: true,
-						}
-					)
+					new (global as any).OffscreenCanvas(
+						settings.dimensions[0],
+						settings.dimensions[1]
+					).getContext("2d", {
+						desynchronized: true,
+					})
 				);
 			} catch (err) {
 				const canvas = document.createElement("canvas");

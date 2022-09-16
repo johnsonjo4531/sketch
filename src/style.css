@@ -1,5 +1,6 @@
 body,
-html, :root {
+html,
+:root {
 	--background-color: white;
 	--inverse-background-color: black;
 	position: fixed;
@@ -67,7 +68,7 @@ html, :root {
 	bottom: var(--border-width);
 	left: var(--border-width);
 	right: var(--border-width);
-	content: '';
+	content: "";
 	width: calc(100% - var(--border-width) * 2);
 	height: calc(100% - var(--border-width) * 2);
 	box-sizing: border-box;
@@ -102,14 +103,28 @@ html, :root {
 }
 
 #custom {
-	background: linear-gradient(45deg, #dc3b3e, #3b99dc 50%, #3bdc90 75%, rgb(255 141 0) 100%);
+	background: linear-gradient(
+		45deg,
+		#dc3b3e,
+		#3b99dc 50%,
+		#3bdc90 75%,
+		rgb(255 141 0) 100%
+	);
 }
 
 #custom:after {
-	background: linear-gradient(45deg, #dc3b3e, #3b99dc 50%, #3bdc90 75%, rgb(255 141 0) 100%) !important;
+	background: linear-gradient(
+		45deg,
+		#dc3b3e,
+		#3b99dc 50%,
+		#3bdc90 75%,
+		rgb(255 141 0) 100%
+	) !important;
 }
 
 button {
+	--button-background: steelblue;
+	--button-color: white;
 	padding: 0.7em;
 	border-radius: 13px;
 	background-color: white;
@@ -118,8 +133,20 @@ button {
 	font-size: 1.2em;
 }
 
-button.erasing {
-	background-color: pink;
+button.active button.erasing {
+	--active-button-background: var(--button-color);
+	--active-button-color: var(--button-background);
+	background-color: var(--active-button-background);
+	color: var(--active-button-color);
+}
+
+#eraser {
+	display: none;
+	background-color: var(--background-color);
+}
+
+.clear {
+	background-color: steelblue;
 	color: white;
 }
 
@@ -134,7 +161,9 @@ button.erasing {
 }
 
 @media (prefers-color-scheme: dark) {
-	html,body, :root {
+	html,
+	body,
+	:root {
 		--background-color: #222;
 		--inverse-background-color: white;
 	}
