@@ -255,17 +255,21 @@ function* triplesInSequence<T>(arr: T[]): Generator<[T, T, T], void, void> {
 	}
 }
 
-function recursivelyFlattenTail(
-	knots: AnyVector[],
+export function recursivelyFlattenTail<T extends AnyVector>(
+	knots: T[],
 	flatness: number,
 	distance
-): AnyVector[] {
+): T[] {
 	let knotVecs: [Vec2, Vec2, Vec2] = knots
 		.slice(-3)
-		.map((x) => Vec2.from([x[0], x[1]])) as [Vec2, Vec2, Vec2];
+		.map((x) =>
+			Array.isArray(x) ? Vec2.from([x[0], x[1]]) : Vec2.from(x)
+		) as [Vec2, Vec2, Vec2];
 	let knotVecs2: [Vec2, Vec2, Vec2] = knots
 		.slice(-4, -1)
-		.map((x) => Vec2.from([x[0], x[1]])) as [Vec2, Vec2, Vec2];
+		.map((x) =>
+			Array.isArray(x) ? Vec2.from([x[0], x[1]]) : Vec2.from(x)
+		) as [Vec2, Vec2, Vec2];
 	if (
 		// (knotVecs.length >= 3 &&
 		// (hasCloseness(
@@ -281,7 +285,7 @@ function recursivelyFlattenTail(
 		hasFlatness(knotVecs2[0], knotVecs2[1], knotVecs2[2], flatness)
 	) {
 		// remove the previous last point and add the new one to create a flat line between the last three points.
-		return knots.slice(0, -2).concat(knots.slice(-1) as Vector[]) as Vector[];
+		return knots.slice(0, -2).concat(knots.slice(-1) as T[]) as T[];
 	} else {
 		return knots;
 	}
@@ -412,7 +416,12 @@ export function CatmullRomSpline(
 			}
 			if (_knots.length >= 3) {
 				const finalKnots = _knots.map((x) =>
-					finalVector(x.slice(0, 2) as Vector, settings)
+					finalVector(
+						Array.isArray(x)
+							? (x.slice(0, 2) as Vector)
+							: ([x.x, x.y] as Vector),
+						settings
+					)
 				);
 				let prevIndex = finalKnots.findIndex(
 					(x) => Vec2.from(x).toString() === lastUsedKnot?.toString()

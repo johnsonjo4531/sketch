@@ -123,17 +123,21 @@ html,
 }
 
 button {
-	--button-background: steelblue;
-	--button-color: white;
+	--button-background: white;
+	--button-color: steelblue;
 	padding: 0.7em;
 	border-radius: 13px;
-	background-color: white;
+	background-color: var(--button-background);
 	border: 0 none;
-	color: pink;
+	color: var(--button-color);
 	font-size: 1.2em;
 }
 
-button.active button.erasing {
+.btn-erase {
+	--button-color: pink;
+}
+
+button.active {
 	--active-button-background: var(--button-color);
 	--active-button-color: var(--button-background);
 	background-color: var(--active-button-background);
@@ -143,11 +147,6 @@ button.active button.erasing {
 #eraser {
 	display: none;
 	background-color: var(--background-color);
-}
-
-.clear {
-	background-color: steelblue;
-	color: white;
 }
 
 #yellow {

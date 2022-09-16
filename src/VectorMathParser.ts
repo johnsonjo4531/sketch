@@ -155,7 +155,7 @@ var operator = {
 		const A = a instanceof Vec2 ? a : _b;
 		const b = a instanceof Vec2 ? _b : a;
 		if (A instanceof Vec2 && (typeof b === "number" || b instanceof Vec2)) {
-			result = A.x(b);
+			result = A.HadamardProduct(b);
 		} else if (typeof A === "number" && typeof b === "number") {
 			const a = A;
 			result = a * b;
@@ -169,10 +169,10 @@ var operator = {
 		let result;
 		if (A instanceof Vec2 && typeof B === "number") {
 			const b = B;
-			return A instanceof Vec2 ? A.x(1 / b) : A / b;
+			return A instanceof Vec2 ? A.HadamardProduct(1 / b) : A / b;
 		} else if (typeof A === "number" && B instanceof Vec2) {
 			const a = A;
-			return B.reciprocate().x(a);
+			return B.reciprocate().HadamardProduct(a);
 		} else if (typeof A === "number" && typeof B === "number") {
 			const [a, b] = [A, B];
 			return a / b;
