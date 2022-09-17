@@ -1,11 +1,11 @@
-import React, { useLayoutEffect } from "react";
+import React, { useLayoutEffect, useRef } from "react";
 // import { interpret, AnyEventObject } from 'xstate';
 // import { useMachine } from '@xstate/react';
 // import { MyContext, paintMachine, ColorChoices, MyEvent } from './machine/paint.tsx';
 // import { drawCanvas } from './sketch.ts';
 import { Canvas } from "./Canvas";
 import getStroke, { StrokeOptions } from "perfect-freehand";
-import { expInterpolate, getSvgPathFromStroke } from "./utils";
+import { expInterpolate, getSvgPathFromStroke, lerp } from "./utils";
 const { useState, useEffect } = React;
 import intersection from "path-intersection";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -84,9 +84,7 @@ function scale(x: number, dimLength: number) {
 function dimensionalScale(q: number) {
 	return q * MAX_DIMENSION;
 }
-function dimensionalUnscale(q: number) {
-	return q / MAX_DIMENSION;
-}
+
 const cache = new WeakMap<any, any>();
 type Point = ObjectVector<{ pressure?: number }>;
 // type PathVecState = {
@@ -108,15 +106,17 @@ const App = () => {
 	);
 	const [undoStack, setUndoStack] = useState(new ReversableStack());
 	const [redoStack, setRedoStack] = useState(new ReversableStack());
+	const [zoom, setZoom] = useState(1);
 	const scaleWidth = React.useCallback((x: number) => scale(x, width), [width]);
 	const scaleHeight = React.useCallback(
 		(y: number) => scale(y, height),
 		[height]
 	);
 	const [translate, setTranslate] = useState(new Vec2(0, 0));
-	const [zoom, setZoom] = useState(new Vec2(0, 0));
-	const transformX = (x: number) => scaleWidth(x) - translate.x;
-	const transformY = (y: number) => scaleHeight(y) - translate.y;
+	const transformX = (x: number) =>
+		scaleWidth(x) - translate.x - (MAX_DIMENSION * (1 - zoom)) / 2;
+	const transformY = (y: number) =>
+		scaleHeight(y) - translate.y - (MAX_DIMENSION * (1 - zoom)) / 2;
 	const [colorChoice, setColorChoice] = useState<ColorChoice>("primary");
 	const [erasePoints, setErasePoints] = useState<
 		{ x: number; y: number; pressure: number }[]
@@ -197,42 +197,52 @@ const App = () => {
 
 		return () => clearTimeout(timeout);
 	}, [showSizing]);
-	function handleScroll(
+	function handleWheel(
 		e: Omit<FullGestureState<"scroll">, "event"> & {
 			event: UIEvent;
 		}
 	) {
+		if (e.altKey) {
+			console.log({ zoom });
+			setZoom((zoom) =>
+				Math.max(Math.min(zoom - lerp(0, 0.1, e.delta[1] / 50), 10), 0.1)
+			);
+			return;
+		}
 		setTranslate(
-			translate.add(
-				new Vec2(scaleWidth(-e.delta[0] * 1.1), scaleHeight(-e.delta[1] * 1.1))
-			)
+			translate.add(new Vec2(scaleWidth(-e.delta[0]), scaleHeight(-e.delta[1])))
 		);
+		e.event.preventDefault();
 	}
+	const ref = useRef<SVGSVGElement>(null);
 	const bindGesture = useGesture(
 		{
-			onPinch: (e) => {
-				setZoom(
-					zoom.add(
-						new Vec2(
-							scaleWidth(e.movement[0] * 1.1),
-							scaleHeight(e.movement[1] * 1.1)
-						)
-					)
-				);
-			},
-			onScroll: handleScroll,
 			onDrag: function handlePointerMove(e) {
 				let m = mode;
-				if (e.ctrlKey) {
+				if (e.altKey) {
 					m = Mode.move;
 				}
-				const x = transformX(e.xy[0]);
-				const y = transformY(e.xy[1]);
+				if (e.pinching) {
+					setZoom(
+						(zoom) => Math.max(Math.min(zoom + e.delta[1], width), 0.01) / width
+					);
+					return;
+				}
+				const x = lerp(
+					0,
+					MAX_DIMENSION / zoom,
+					transformX(e.xy[0]) / MAX_DIMENSION
+				);
+				const y = lerp(
+					0,
+					MAX_DIMENSION / zoom,
+					transformY(e.xy[1]) / MAX_DIMENSION
+				);
 				const pressure =
 					(e.event as any)?.pressure === 0
 						? (e.event as any)?.pointerType === "pen"
 							? (e.event as any)?.pressure
-							: 1
+							: 0.5
 						: (e.event as any)?.pressure;
 				if (mode === Mode.erase) {
 					setErasePoints([
@@ -262,21 +272,26 @@ const App = () => {
 				} else if (m === Mode.move) {
 					setTranslate(
 						translate.add(
-							new Vec2(
-								scaleWidth(e.delta[0] * 1.1),
-								scaleHeight(e.delta[1] * 1.1)
-							)
+							new Vec2(scaleWidth(e.delta[0]), scaleHeight(e.delta[1]))
 						)
 					);
 				}
 			},
 			onDragStart: function handlePointerDown(e) {
 				let m = mode;
-				if (e.ctrlKey) {
+				if (e.altKey) {
 					m = Mode.move;
 				}
-				const x = transformX(e.xy[0]);
-				const y = transformY(e.xy[1]);
+				const x = lerp(
+					0,
+					MAX_DIMENSION / zoom,
+					transformX(e.xy[0]) / MAX_DIMENSION
+				);
+				const y = lerp(
+					0,
+					MAX_DIMENSION / zoom,
+					transformY(e.xy[1]) / MAX_DIMENSION
+				);
 				const pressure = (e.event as any)?.pressure ?? 1;
 				if (m === Mode.erase) {
 					setErasePoints([
@@ -325,39 +340,55 @@ const App = () => {
 					return;
 				}
 			},
-			onWheel: handleScroll,
+			onWheel: handleWheel,
 		},
-		{}
+		{
+			eventOptions: {
+				passive: true,
+			},
+			target: ref,
+		}
 	);
 
 	return (
 		<>
 			<svg
-				{...bindGesture()}
+				ref={ref}
 				// height={height}
 				// width={width}
 				width={width}
 				height={height}
 				preserveAspectRatio="none"
-				style={{ height: "100vh", width: "100vw", touchAction: "none" }}
+				style={{
+					height: "100vh",
+					width: "100vw",
+					touchAction: "none",
+				}}
 				viewBox={`0 0 ${MAX_DIMENSION} ${MAX_DIMENSION}`}
 			>
-				{paths &&
-					paths.map(({ path, color }, i) => (
-						<path
-							style={{
-								transform: `translate(${translate.x.toFixed(
+				<g
+					style={
+						{
+							// transformBox: "fill-box",
+							// transformOrigin: "center",
+						}
+					}
+					transform={`translate(${(MAX_DIMENSION * (1 - zoom)) / 2} ${
+						(MAX_DIMENSION * (1 - zoom)) / 2
+					}) scale(${zoom})`}
+				>
+					{paths &&
+						paths.map(({ path, color }, i) => (
+							<path
+								transform={`translate(${translate.x.toFixed(
 									2
-								)} ${translate.y.toFixed(2)})`,
-							}}
-							transform={`translate(${translate.x.toFixed(
-								2
-							)} ${translate.y.toFixed(2)})`}
-							key={i}
-							fill={getColor(color)}
-							d={path}
-						/>
-					))}
+								)} ${translate.y.toFixed(2)})`}
+								key={i}
+								fill={getColor(color)}
+								d={path}
+							/>
+						))}
+				</g>
 				{showSizing && (
 					<circle
 						style={{

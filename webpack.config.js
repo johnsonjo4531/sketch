@@ -3,6 +3,7 @@ const webpack = require("webpack");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 const NodePolyfillPlugin = require("node-polyfill-webpack-plugin");
 const ESLintPlugin = require("eslint-webpack-plugin");
+const CopyPlugin = require("copy-webpack-plugin");
 
 exports.default = {
 	mode: "development",
@@ -43,8 +44,14 @@ exports.default = {
 	},
 	plugins: [
 		new HtmlWebpackPlugin({
-			template: path.resolve(__dirname, "src/index.html"),
-		}),
+      template: path.resolve(__dirname, "src/index.html"),
+      
+    }),
+    new CopyPlugin({
+      patterns: [
+        { from: path.resolve(__dirname, "./src/manifest.json"), to: path.resolve(__dirname, "dist/manifest.json") }
+      ],
+    }),
 		new webpack.SourceMapDevToolPlugin(),
 		new NodePolyfillPlugin(),
 		new ESLintPlugin(),
