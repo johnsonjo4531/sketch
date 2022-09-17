@@ -229,7 +229,11 @@ const App = () => {
 				const x = transformX(e.xy[0]);
 				const y = transformY(e.xy[1]);
 				const pressure =
-					(e.event as any)?.pressure === 0 ? 1 : (e.event as any)?.pressure;
+					(e.event as any)?.pressure === 0
+						? (e.event as any)?.pointerType === "pen"
+							? (e.event as any)?.pressure
+							: 1
+						: (e.event as any)?.pressure;
 				if (mode === Mode.erase) {
 					setErasePoints([
 						...erasePoints,
