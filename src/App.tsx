@@ -18,6 +18,13 @@ import {
 import { ObjectVector, Vec2 } from "./Vectors";
 import { useWindowDimensions } from "./hooks";
 import { ReversableStack } from "./reversableAction";
+import {
+	FullGestureState,
+	useDrag,
+	useGesture,
+	usePinch,
+	useScroll,
+} from "@use-gesture/react";
 // const sendColorChoice = (send: (event: any, payload?: any) => any) => (event: any) => send({type: "colorchoice", color: event?.target.id as ColorChoices});
 
 const sendevent = (send: (event: any, payload?: any) => any) => (e) => send(e);
@@ -107,6 +114,7 @@ const App = () => {
 		[height]
 	);
 	const [translate, setTranslate] = useState(new Vec2(0, 0));
+	const [zoom, setZoom] = useState(new Vec2(0, 0));
 	const transformX = (x: number) => scaleWidth(x) - translate.x;
 	const transformY = (y: number) => scaleHeight(y) - translate.y;
 	const [colorChoice, setColorChoice] = useState<ColorChoice>("primary");
@@ -114,7 +122,7 @@ const App = () => {
 		{ x: number; y: number; pressure: number }[]
 	>([]);
 	const [mode, setMode] = useState<Mode>(Mode.draw);
-	const [sizeRatio, setSizeRatio] = useState<number>(1);
+	const [sizeRatio, setSizeRatio] = useState<number>(20);
 	const xmax = MAX_DIMENSION / 2;
 	const xmin = xmax * 0.005;
 	const maxSizeRatio = 100;
@@ -126,8 +134,8 @@ const App = () => {
 	const options: StrokeOptions = {
 		size,
 		thinning: 0.99,
-		smoothing: 0.8,
-		streamline: 0.8,
+		smoothing: 0.5,
+		streamline: 0.5,
 		simulatePressure: false,
 		easing: (t) => t,
 		start: {
@@ -139,120 +147,6 @@ const App = () => {
 			cap: true,
 		},
 	};
-
-	function handleScroll(e: React.WheelEvent<SVGSVGElement>) {
-		setTranslate(
-			translate.add(
-				new Vec2(scaleWidth(-e.deltaX * 1.1), scaleHeight(-e.deltaY * 1.1))
-			)
-		);
-	}
-
-	function handlePointerDown(
-		e: React.PointerEvent<SVGSVGElement>,
-		m: Mode = mode
-	) {
-		if (e.ctrlKey) {
-			m = Mode.move;
-		}
-		e.currentTarget.setPointerCapture(e.pointerId);
-		const x = transformX(e.pageX);
-		const y = transformY(e.pageY);
-		const pressure = e.pressure;
-		if (m === Mode.erase) {
-			setErasePoints([
-				{
-					x,
-					y,
-					pressure,
-				},
-			]);
-			return;
-		} else if (m === Mode.draw) {
-			setPathState([
-				...pathState,
-				{
-					points: [
-						{
-							x,
-							y,
-							pressure,
-						},
-					],
-					color: getColorUnlessPrimary(colorChoice),
-					size,
-				},
-			]);
-		} else if (m === Mode.move) {
-		}
-	}
-	let last = Date.now();
-	function handlePointerMove(e: React.PointerEvent, m: Mode = mode) {
-		if (e.buttons != 1) return;
-		if (e.ctrlKey) {
-			m = Mode.move;
-		}
-		const x = transformX(e.pageX);
-		const y = transformY(e.pageY);
-		const pressure = e.pressure;
-		if (mode === Mode.erase) {
-			setErasePoints([
-				...erasePoints,
-				{
-					x,
-					y,
-					pressure,
-				},
-			]);
-			return;
-		} else if (m === Mode.draw) {
-			const lastPathState = pathState[pathState.length - 1];
-			setPathState([
-				...pathState.slice(0, -1),
-				{
-					...lastPathState,
-					points: [
-						...lastPathState.points,
-						{
-							x,
-							y,
-							pressure,
-						},
-					],
-				},
-			]);
-		} else if (m === Mode.move) {
-			setTranslate(
-				translate.add(
-					new Vec2(
-						scaleWidth(e.movementX * 1.1),
-						scaleHeight(e.movementY * 1.1)
-					)
-				)
-			);
-		}
-	}
-
-	function handlePointerUp(e: React.PointerEvent<SVGSVGElement>) {
-		if (mode === Mode.draw) {
-			const pState = pathState.slice();
-			setUndoStack(
-				undoStack.push({
-					name: Mode.draw,
-					do() {
-						setPathState(pState);
-					},
-					doReverse() {
-						setPathState([...pState.slice(0, -1)]);
-					},
-					timeStamp: ReversableStack.currentTimeStamp(),
-				})
-			);
-		} else if (mode === Mode.erase) {
-			setErasePoints([]);
-			return;
-		}
-	}
 
 	const paths: (PathState & { path: string })[] = React.useMemo(() => {
 		const paths: (PathState & { path: string })[] = [];
@@ -303,29 +197,163 @@ const App = () => {
 
 		return () => clearTimeout(timeout);
 	}, [showSizing]);
+	function handleScroll(
+		e: Omit<FullGestureState<"scroll">, "event"> & {
+			event: UIEvent;
+		}
+	) {
+		setTranslate(
+			translate.add(
+				new Vec2(scaleWidth(-e.delta[0] * 1.1), scaleHeight(-e.delta[1] * 1.1))
+			)
+		);
+	}
+	const bindGesture = useGesture(
+		{
+			onPinch: (e) => {
+				setZoom(
+					zoom.add(
+						new Vec2(
+							scaleWidth(e.movement[0] * 1.1),
+							scaleHeight(e.movement[1] * 1.1)
+						)
+					)
+				);
+			},
+			onScroll: handleScroll,
+			onDrag: function handlePointerMove(e) {
+				let m = mode;
+				if (e.ctrlKey) {
+					m = Mode.move;
+				}
+				const x = transformX(e.xy[0]);
+				const y = transformY(e.xy[1]);
+				const pressure =
+					(e.event as any)?.pressure === 0 ? 1 : (e.event as any)?.pressure;
+				if (mode === Mode.erase) {
+					setErasePoints([
+						...erasePoints,
+						{
+							x,
+							y,
+							pressure,
+						},
+					]);
+					return;
+				} else if (m === Mode.draw) {
+					setPathState((pathState) => [
+						...pathState.slice(0, -1),
+						{
+							...pathState[pathState.length - 1],
+							points: [
+								...pathState[pathState.length - 1].points,
+								{
+									x,
+									y,
+									pressure,
+								},
+							],
+						},
+					]);
+				} else if (m === Mode.move) {
+					setTranslate(
+						translate.add(
+							new Vec2(
+								scaleWidth(e.delta[0] * 1.1),
+								scaleHeight(e.delta[1] * 1.1)
+							)
+						)
+					);
+				}
+			},
+			onDragStart: function handlePointerDown(e) {
+				let m = mode;
+				if (e.ctrlKey) {
+					m = Mode.move;
+				}
+				const x = transformX(e.xy[0]);
+				const y = transformY(e.xy[1]);
+				const pressure = (e.event as any)?.pressure ?? 1;
+				if (m === Mode.erase) {
+					setErasePoints([
+						{
+							x,
+							y,
+							pressure,
+						},
+					]);
+					return;
+				} else if (m === Mode.draw) {
+					setPathState((pathState) => [
+						...pathState,
+						{
+							points: [
+								{
+									x,
+									y,
+									pressure,
+								},
+							],
+							color: getColorUnlessPrimary(colorChoice),
+							size,
+						},
+					]);
+				} else if (m === Mode.move) {
+				}
+			},
+			onDragEnd: function handlePointerUp(e) {
+				if (mode === Mode.draw) {
+					const pState = pathState.slice();
+					setUndoStack(
+						undoStack.push({
+							name: Mode.draw,
+							do() {
+								setPathState(pState);
+							},
+							doReverse() {
+								setPathState([...pState.slice(0, -1)]);
+							},
+							timeStamp: ReversableStack.currentTimeStamp(),
+						})
+					);
+				} else if (mode === Mode.erase) {
+					setErasePoints([]);
+					return;
+				}
+			},
+			onWheel: handleScroll,
+		},
+		{}
+	);
 
 	return (
 		<>
 			<svg
-				onPointerUp={handlePointerUp}
-				onPointerDown={handlePointerDown}
-				onPointerMove={handlePointerMove}
-				onWheel={handleScroll}
+				{...bindGesture()}
 				// height={height}
 				// width={width}
+				width={width}
+				height={height}
 				preserveAspectRatio="none"
 				style={{ height: "100vh", width: "100vw", touchAction: "none" }}
 				viewBox={`0 0 ${MAX_DIMENSION} ${MAX_DIMENSION}`}
 			>
-				<g
-					transform={`
-          translate(${translate.x.toFixed(2)} ${translate.y.toFixed(2)})`}
-				>
-					{paths &&
-						paths.map(({ path, color }, i) => (
-							<path key={i} fill={getColor(color)} d={path} />
-						))}
-				</g>
+				{paths &&
+					paths.map(({ path, color }, i) => (
+						<path
+							style={{
+								transform: `translate(${translate.x.toFixed(
+									2
+								)} ${translate.y.toFixed(2)})`,
+							}}
+							transform={`translate(${translate.x.toFixed(
+								2
+							)} ${translate.y.toFixed(2)})`}
+							key={i}
+							fill={getColor(color)}
+							d={path}
+						/>
+					))}
 				{showSizing && (
 					<circle
 						style={{
