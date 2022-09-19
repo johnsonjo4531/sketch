@@ -223,8 +223,9 @@ const App = () => {
 					m = Mode.move;
 				}
 				if (e.pinching) {
-					setZoom(
-						(zoom) => Math.max(Math.min(zoom + e.delta[1], width), 0.01) / width
+					console.log({ zoom });
+					setZoom((zoom) =>
+						Math.max(Math.min(zoom - lerp(0, 0.1, e.delta[1] / 50), 10), 0.1)
 					);
 					return;
 				}
@@ -373,20 +374,17 @@ const App = () => {
 							// transformOrigin: "center",
 						}
 					}
-					transform={`translate(${(MAX_DIMENSION * (1 - zoom)) / 2} ${
+					transform={`translate(${(
+						translate.x +
 						(MAX_DIMENSION * (1 - zoom)) / 2
-					}) scale(${zoom})`}
+					).toFixed(2)} ${(
+						translate.y +
+						(MAX_DIMENSION * (1 - zoom)) / 2
+					).toFixed(2)}) scale(${zoom})`}
 				>
 					{paths &&
 						paths.map(({ path, color }, i) => (
-							<path
-								transform={`translate(${translate.x.toFixed(
-									2
-								)} ${translate.y.toFixed(2)})`}
-								key={i}
-								fill={getColor(color)}
-								d={path}
-							/>
+							<path key={i} fill={getColor(color)} d={path} />
 						))}
 				</g>
 				{showSizing && (
